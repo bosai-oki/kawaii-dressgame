@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
 
 if (typeof document !== "undefined") {
   const l = document.createElement("link");
@@ -82,7 +82,7 @@ const TABS = [
   { id:"background",   label:"はいけい"   },
 ];
 
-function Outfit({ style, h, d }) {
+function Outfit({ style, h, d }: { style: string; h: string; d: string }) {
   switch (style) {
     case "frilly": return (<g>
       <path d="M72,140 Q64,154 66,184 Q71,200 100,202 Q129,200 134,184 Q136,154 128,140 Z" fill={h}/>
@@ -151,7 +151,7 @@ function Outfit({ style, h, d }) {
   }
 }
 
-function Shoes({ style, h, d }) {
+function Shoes({ style, h, d }: { style: string; h: string; d: string }) {
   const sh = "rgba(255,255,255,0.3)";
   switch (style) {
     case "sneaker": return (<g>
@@ -236,7 +236,7 @@ function Shoes({ style, h, d }) {
   }
 }
 
-function Accessory({ type }) {
+function Accessory({ type }: { type: string }) {
   switch (type) {
     case "ribbon": return (<g>
       <path d="M75,46 Q87,34 100,40 Q113,34 125,46 Q113,53 100,49 Q87,53 75,46 Z" fill="#FF5888"/>
@@ -296,7 +296,7 @@ function Accessory({ type }) {
   }
 }
 
-function Sparkle({ active }) {
+function Sparkle({ active }: { active: boolean }) {
   const pts = [{x:"12%",y:"8%",s:18,d:0},{x:"82%",y:"12%",s:14,d:0.1},{x:"6%",y:"68%",s:16,d:0.15},{x:"86%",y:"62%",s:12,d:0.05}];
   if (!active) return null;
   return (
@@ -309,7 +309,7 @@ function Sparkle({ active }) {
   );
 }
 
-function Btn({ selected, onClick, children }) {
+function Btn({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button onClick={onClick} style={{
       border: selected ? "3px solid #FF80A8" : "3px solid transparent",
@@ -323,7 +323,7 @@ function Btn({ selected, onClick, children }) {
 }
 
 export default function DressUpGame() {
-  const [charImage,    setCharImage]    = useState(null);
+  const [charImage,    setCharImage]    = useState<string | null>(null);
   const [outfitStyle,  setOutfitStyle]  = useState("frilly");
   const [outfitColor,  setOutfitColor]  = useState("pk");
   const [shoeStyle,    setShoeStyle]    = useState("maryjane");
@@ -339,27 +339,27 @@ export default function DressUpGame() {
   const [overlayScale, setOverlayScale] = useState(100);
   const [showAdj,      setShowAdj]      = useState(false);
 
-  const stageRef  = useRef(null);
-  const fileInput = useRef(null);
+  const stageRef  = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const oc    = OUTFIT_COLORS.find(c => c.id === outfitColor) || OUTFIT_COLORS[0];
   const sc    = SHOE_COLORS.find(c => c.id === shoeColor)     || SHOE_COLORS[0];
   const bgObj = BACKGROUNDS.find(b => b.id === bg)            || BACKGROUNDS[0];
 
-  function pick(val, setter) {
+  function pick(val: string, setter: (v: string) => void) {
     setter(val);
     setSparkle(true);
     setTimeout(() => setSparkle(false), 700);
   }
 
-  const handleFile = useCallback((file) => {
+  const handleFile = useCallback((file: File | null | undefined) => {
     if (!file || !file.type.startsWith("image/")) return;
     const reader = new FileReader();
-    reader.onload = e => setCharImage(e.target.result);
+    reader.onload = e => setCharImage((e.target as FileReader).result as string);
     reader.readAsDataURL(file);
   }, []);
 
-  function onDrop(e) {
+  function onDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragging(false);
     handleFile(e.dataTransfer.files[0]);
@@ -372,10 +372,10 @@ export default function DressUpGame() {
       const SW = 440, SH = 726;
       const canvas = document.createElement("canvas");
       canvas.width = SW; canvas.height = SH;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext("2d")!;
 
       if (charImage) {
-        await new Promise(resolve => {
+        await new Promise<void>(resolve => {
           const img = new Image();
           img.onload = () => {
             const s = Math.max(SW / img.naturalWidth, SH / img.naturalHeight);
@@ -385,7 +385,7 @@ export default function DressUpGame() {
               img.naturalWidth * s, img.naturalHeight * s);
             resolve();
           };
-          img.onerror = resolve;
+          img.onerror = () => resolve();
           img.src = charImage;
         });
       } else {
@@ -396,9 +396,9 @@ export default function DressUpGame() {
         ctx.fillRect(0, 0, SW, SH);
       }
 
-      const overlaySvg = stageRef.current?.querySelector(".overlay-svg");
+      const overlaySvg = (stageRef.current as HTMLDivElement)?.querySelector(".overlay-svg");
       if (overlaySvg) {
-        await new Promise(resolve => {
+        await new Promise<void>(resolve => {
           const str  = new XMLSerializer().serializeToString(overlaySvg);
           const blob = new Blob([str], { type:"image/svg+xml" });
           const url  = URL.createObjectURL(blob);
@@ -420,6 +420,7 @@ export default function DressUpGame() {
       }
 
       canvas.toBlob(pngBlob => {
+        if (!pngBlob) return;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(pngBlob);
         a.download = "kawaii-coord.png";
@@ -442,38 +443,44 @@ export default function DressUpGame() {
     accessory:    { items:ACCESSORIES,   selected:accessory,   setter:setAccessory   },
     background:   { items:BACKGROUNDS,   selected:bg,          setter:setBg          },
   };
-  const { items, selected, setter } = tabConfig[tab];
+  const { items, selected, setter } = (tabConfig as Record<string, typeof tabConfig[keyof typeof tabConfig]>)[tab];
 
-  function renderItem(item) {
+  function renderItem(item: Record<string, unknown>) {
+    const label  = item.label  as string;
+    const h      = item.h      as string | undefined;
+    const d      = item.d      as string | undefined;
+    const icon   = item.icon   as string | undefined;
+    const stops  = item.stops  as string[][] | undefined;
+
     if (tab === "outfit_color" || tab === "shoe_color") return (
       <div style={{textAlign:"center",padding:"8px 4px"}}>
-        <div style={{width:34,height:24,borderRadius:8,background:item.h,margin:"0 auto 5px",
-          border:`3px solid ${item.d}`,boxShadow:"0 2px 8px rgba(0,0,0,0.15)"}}/>
-        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{item.label}</div>
+        <div style={{width:34,height:24,borderRadius:8,background:h,margin:"0 auto 5px",
+          border:`3px solid ${d}`,boxShadow:"0 2px 8px rgba(0,0,0,0.15)"}}/>
+        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{label}</div>
       </div>
     );
-    if (tab === "background") {
-      const f = item.stops[0][0];
-      const l = item.stops[item.stops.length - 1][0];
+    if (tab === "background" && stops) {
+      const f = stops[0][0];
+      const l = stops[stops.length - 1][0];
       return (
         <div style={{textAlign:"center",padding:"8px 4px"}}>
           <div style={{width:34,height:24,borderRadius:8,margin:"0 auto 5px",
             background:`linear-gradient(160deg,${f},${l})`,
             border:"3px solid rgba(255,255,255,0.9)",boxShadow:"0 2px 8px rgba(0,0,0,0.15)"}}/>
-          <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{item.label}</div>
+          <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{label}</div>
         </div>
       );
     }
     if (tab === "accessory") return (
       <div style={{textAlign:"center",padding:"8px 4px"}}>
-        <div style={{fontSize:22,marginBottom:4}}>{item.icon}</div>
-        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{item.label}</div>
+        <div style={{fontSize:22,marginBottom:4}}>{icon}</div>
+        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{label}</div>
       </div>
     );
     return (
       <div style={{textAlign:"center",padding:"8px 4px"}}>
         <div style={{fontSize:20,marginBottom:4}}>{tab === "outfit_style" ? "👗" : "👟"}</div>
-        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{item.label}</div>
+        <div style={{fontSize:10,fontWeight:800,color:"#9060A0"}}>{label}</div>
       </div>
     );
   }
@@ -564,9 +571,9 @@ export default function DressUpGame() {
       {/* Buttons row */}
       <div style={{display:"flex",gap:6,marginBottom:8,flexWrap:"wrap",justifyContent:"center"}}>
         <input ref={fileInput} type="file" accept="image/*"
-          onChange={e => handleFile(e.target.files[0])} style={{display:"none"}}/>
+          onChange={e => handleFile(e.target.files?.[0])} style={{display:"none"}}/>
 
-        <button onClick={() => fileInput.current?.click()} style={{
+        <button onClick={() => (fileInput.current as HTMLInputElement)?.click()} style={{
           background:"linear-gradient(135deg,#FF90C0,#C090F0)",
           border:"none",borderRadius:20,padding:"9px 16px",
           fontFamily:"'Nunito',sans-serif",fontSize:13,fontWeight:900,
